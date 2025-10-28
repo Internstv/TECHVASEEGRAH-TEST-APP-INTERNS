@@ -3,7 +3,7 @@ const mongoose = require('mongoose');
 const Question = require('../models/Question');
 const User = require('../models/User');
 const LearningTopic = require('../models/LearningTopic');
-const { generateMCQQuestions } = require('./openai');
+const { generateMCQQuestions, generateFillInBlankQuestions, generateCodeQuestions } = require('./openai');
 const jobManager = require('./jobManager');
 
 const log = {
@@ -39,45 +39,22 @@ const processQuestionGeneration = async (jobData, jobId) => {
         totalTestDuration,
         topicMode,
         topic: commonTopic,
-        individualTopics
+        individualTopics,
+        questionTypes = ['mcq'], // Default to MCQ, but can be multiple types
+        questionTypeQuantities, // New field for custom quantities
+        questionTypeTimeDurations // New field for custom time durations
     } = jobData;
 
-    log.info('Starting robust, concurrent question generation job:', { numWorkers: workerIds.length, jobId });
+    log.info('Starting robust, concurrent question generation job:', { 
+        numWorkers: workerIds.length, 
+        jobId, 
+        questionTypes,
+        hasCustomQuantities: !!questionTypeQuantities
+    });
 
     const workers = await User.find({ _id: { $in: workerIds } });
     const workerMap = new Map(workers.map(w => [w._id.toString(), w]));
     let workersProcessed = 0;
-
-    // For common mode, generate questions once and reuse them for all workers
-    let commonQuestions = [];
-    if (topicMode === 'common' && commonTopic) {
-        const topicsToUse = commonTopic.split(',').map(t => t.trim()).filter(Boolean);
-        if (topicsToUse.length > 0) {
-            const combinedTopicString = topicsToUse.join(', ');
-            const targetQuestions = parseInt(numQuestions);
-            const totalTopics = topicsToUse.length;
-            const baseQuestionsPerTopic = Math.floor(targetQuestions / totalTopics);
-            const remainingQuestions = targetQuestions % totalTopics;
-            
-            for (let i = 0; i < totalTopics; i++) {
-                const currentTopic = topicsToUse[i];
-                const questionsForThisTopic = baseQuestionsPerTopic + (i < remainingQuestions ? 1 : 0);
-                
-                if (questionsForThisTopic > 0) {
-                    try {
-                        const result = await generateMCQQuestions([currentTopic], questionsForThisTopic, difficulty);
-                        const generatedQuestions = result[currentTopic] || [];
-                        commonQuestions.push(...generatedQuestions.slice(0, questionsForThisTopic));
-                    } catch (error) {
-                        log.error(`Failed to generate questions for topic "${currentTopic}":`, error.message);
-                    }
-                }
-            }
-
-            commonQuestions = commonQuestions.slice(0, targetQuestions);
-            log.info(`Generated ${commonQuestions.length} common questions for ${workerIds.length} workers`);
-        }
-    }
 
     const tasks = workerIds.map(workerId => async () => {
         const session = await mongoose.startSession();
@@ -92,15 +69,9 @@ const processQuestionGeneration = async (jobData, jobId) => {
 
                 let topicsToUse = [];
                 let rawTopics = [];
-                let allQuestionsForWorker = [];
 
                 if (topicMode === 'common' && commonTopic) {
-                    // Use the pre-generated common questions for this worker
                     topicsToUse = commonTopic.split(',').map(t => t.trim()).filter(Boolean);
-                    const combinedTopicString = topicsToUse.join(', ');
-                    
-                    // Shuffle the common questions for this worker
-                    allQuestionsForWorker = [...commonQuestions].sort(() => Math.random() - 0.5);
                 } else {
                     rawTopics = (individualTopics && individualTopics[workerId]) || [];
                     
@@ -119,36 +90,115 @@ const processQuestionGeneration = async (jobData, jobId) => {
                     }
                     
                     topicsToUse = [...new Set(topicsToUse)].filter(Boolean);
+                }
 
-                    if (topicsToUse.length === 0) {
-                        log.warn(`Skipping ${worker.name}: No topics found.`);
-                        taskResult = { workerId, workerName: worker.name, success: false, reason: 'No topics' };
-                        return;
-                    }
+                if (topicsToUse.length === 0) {
+                    log.warn(`Skipping ${worker.name}: No topics found.`);
+                    taskResult = { workerId, workerName: worker.name, success: false, reason: 'No topics' };
+                    return;
+                }
 
-                    const combinedTopicString = topicsToUse.join(', ');
-                    const targetQuestions = parseInt(numQuestions);
-                    const totalTopics = topicsToUse.length;
-                    const baseQuestionsPerTopic = Math.floor(targetQuestions / totalTopics);
-                    const remainingQuestions = targetQuestions % totalTopics;
-                    
-                    for (let i = 0; i < totalTopics; i++) {
-                        const currentTopic = topicsToUse[i];
-                        const questionsForThisTopic = baseQuestionsPerTopic + (i < remainingQuestions ? 1 : 0);
-                        
-                        if (questionsForThisTopic > 0) {
-                            try {
-                                const result = await generateMCQQuestions([currentTopic], questionsForThisTopic, difficulty);
-                                const generatedQuestions = result[currentTopic] || [];
-                                allQuestionsForWorker.push(...generatedQuestions.slice(0, questionsForThisTopic));
-                            } catch (error) {
-                                log.error(`Failed to generate questions for topic "${currentTopic}":`, error.message);
+                const combinedTopicString = topicsToUse.join(', ');
+                let allQuestionsForWorker = [];
+
+                // Handle custom quantities if provided
+                if (questionTypeQuantities) {
+                    // Generate questions for each type with specified quantities
+                    for (const [questionType, quantity] of Object.entries(questionTypeQuantities)) {
+                        if (quantity > 0) {
+                            // Distribute questions across topics
+                            const totalTopics = topicsToUse.length;
+                            const baseQuestionsPerTopic = Math.floor(quantity / totalTopics);
+                            const remainingQuestions = quantity % totalTopics;
+                            
+                            for (let j = 0; j < totalTopics; j++) {
+                                const currentTopic = topicsToUse[j];
+                                const questionsForThisTopic = baseQuestionsPerTopic + (j < remainingQuestions ? 1 : 0);
+                                
+                                if (questionsForThisTopic > 0) {
+                                    try {
+                                        // Use the appropriate generator based on question type
+                                        let generator;
+                                        switch (questionType) {
+                                            case 'fill-in-blank':
+                                                generator = generateFillInBlankQuestions;
+                                                break;
+                                            case 'code':
+                                                generator = generateCodeQuestions;
+                                                break;
+                                            default: // mcq
+                                                generator = generateMCQQuestions;
+                                        }
+                                        
+                                        const result = await generator([currentTopic], questionsForThisTopic, difficulty);
+                                        const generatedQuestions = result[currentTopic] || [];
+                                        allQuestionsForWorker.push(...generatedQuestions.slice(0, questionsForThisTopic).map(q => ({
+                                            ...q,
+                                            questionType
+                                        })));
+                                    } catch (error) {
+                                        log.error(`Failed to generate ${questionType} questions for topic "${currentTopic}":`, error.message);
+                                    }
+                                }
                             }
                         }
                     }
-
-                    allQuestionsForWorker = allQuestionsForWorker.slice(0, targetQuestions);
+                } else {
+                    // Use the original equal distribution logic
+                    const targetQuestions = parseInt(numQuestions);
+                    
+                    // Calculate questions per type
+                    const questionsPerType = Math.floor(targetQuestions / questionTypes.length);
+                    const remainingQuestions = targetQuestions % questionTypes.length;
+                    
+                    // Generate questions for each type
+                    for (let i = 0; i < questionTypes.length; i++) {
+                        const questionType = questionTypes[i];
+                        const questionsForThisType = questionsPerType + (i < remainingQuestions ? 1 : 0);
+                        
+                        if (questionsForThisType > 0) {
+                            // Distribute questions across topics
+                            const totalTopics = topicsToUse.length;
+                            const baseQuestionsPerTopic = Math.floor(questionsForThisType / totalTopics);
+                            const remainingTypeQuestions = questionsForThisType % totalTopics;
+                            
+                            for (let j = 0; j < totalTopics; j++) {
+                                const currentTopic = topicsToUse[j];
+                                const questionsForThisTopic = baseQuestionsPerTopic + (j < remainingTypeQuestions ? 1 : 0);
+                                
+                                if (questionsForThisTopic > 0) {
+                                    try {
+                                        // Use the appropriate generator based on question type
+                                        let generator;
+                                        switch (questionType) {
+                                            case 'fill-in-blank':
+                                                generator = generateFillInBlankQuestions;
+                                                break;
+                                            case 'code':
+                                                generator = generateCodeQuestions;
+                                                break;
+                                            default: // mcq
+                                                generator = generateMCQQuestions;
+                                        }
+                                        
+                                        const result = await generator([currentTopic], questionsForThisTopic, difficulty);
+                                        const generatedQuestions = result[currentTopic] || [];
+                                        allQuestionsForWorker.push(...generatedQuestions.slice(0, questionsForThisTopic).map(q => ({
+                                            ...q,
+                                            questionType
+                                        })));
+                                    } catch (error) {
+                                        log.error(`Failed to generate ${questionType} questions for topic "${currentTopic}":`, error.message);
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
+
+                // Shuffle questions to mix types
+                allQuestionsForWorker = allQuestionsForWorker
+                    .sort(() => Math.random() - 0.5);
 
                 if (allQuestionsForWorker.length === 0) {
                     taskResult = { workerId, workerName: worker.name, success: false, reason: 'AI failed to generate questions' };
@@ -156,19 +206,58 @@ const processQuestionGeneration = async (jobData, jobId) => {
                 }
 
                 const questionsToSave = allQuestionsForWorker.map(q => {
-                    const correctOptionIndex = q.options.findIndex(
-                        (opt) => String(opt).trim().toLowerCase() === String(q.correctAnswer).trim().toLowerCase()
-                    );
-                    return {
-                        worker: worker._id,
-                        topic: topicsToUse.join(', '),
-                        questionText: q.questionText,
-                        options: q.options,
-                        correctAnswer: correctOptionIndex !== -1 ? correctOptionIndex : 0,
-                        difficulty: q.difficulty || difficulty,
-                        timeDuration: parseInt(timeDuration),
-                        totalTestDuration: parseInt(totalTestDuration)
-                    };
+                    // Get the time duration for this question type, or use the default
+                    const questionTimeDuration = questionTypeTimeDurations && questionTypeTimeDurations[q.questionType] 
+                        ? questionTypeTimeDurations[q.questionType] 
+                        : parseInt(timeDuration);
+                    
+                    // For fill-in-blank questions
+                    if (q.questionType === 'fill-in-blank') {
+                        return {
+                            worker: worker._id,
+                            topic: topicsToUse.join(', '),
+                            questionText: q.questionText,
+                            questionType: 'fill-in-blank',
+                            correctAnswer: q.correctAnswer,
+                            difficulty: difficulty,
+                            timeDuration: questionTimeDuration,
+                            totalTestDuration: parseInt(totalTestDuration)
+                        };
+                    } 
+                    // For code questions
+                    else if (q.questionType === 'code') {
+                        return {
+                            worker: worker._id,
+                            topic: topicsToUse.join(', '),
+                            questionText: q.questionText,
+                            questionType: 'code',
+                            codeSnippet: q.codeSnippet,
+                            solution: q.solution,
+                            testCases: q.testCases,
+                            language: q.language,
+                            correctAnswer: q.correctAnswer,
+                            difficulty: difficulty,
+                            timeDuration: questionTimeDuration,
+                            totalTestDuration: parseInt(totalTestDuration)
+                        };
+                    }
+                    // For MCQ questions
+                    else {
+                        const correctOptionIndex = q.options.findIndex(
+                            (opt) => String(opt).trim().toLowerCase() === String(q.correctAnswer).trim().toLowerCase()
+                        );
+                        return {
+                            worker: worker._id,
+                            topic: topicsToUse.join(', '),
+                            questionText: q.questionText,
+                            questionType: 'mcq',
+                            options: q.options,
+                            correctAnswer: correctOptionIndex !== -1 ? correctOptionIndex : 0,
+                            difficulty: q.difficulty || difficulty,
+                            timeDuration: questionTimeDuration,
+                            totalTestDuration: parseInt(totalTestDuration)
+                        };
+                    }
                 }).filter(Boolean);
 
                 if (questionsToSave.length > 0) {
@@ -182,8 +271,11 @@ const processQuestionGeneration = async (jobData, jobId) => {
                     workerName: worker.name, 
                     success: true, 
                     questionsGenerated: questionsToSave.length,
-                    targetQuestions: parseInt(numQuestions),
-                    topics: topicsToUse.join(', ')
+                    targetQuestions: questionTypeQuantities ? 
+                        Object.values(questionTypeQuantities).reduce((sum, qty) => sum + qty, 0) : 
+                        parseInt(numQuestions),
+                    topics: topicsToUse.join(', '),
+                    questionTypes: questionTypeQuantities ? Object.keys(questionTypeQuantities) : questionTypes
                 };
             });
         } catch (error) {
@@ -209,7 +301,8 @@ const processQuestionGeneration = async (jobData, jobId) => {
         success: true,
         results: successfulWorkers,
         failedWorkers,
-        totalQuestionsGenerated
+        totalQuestionsGenerated,
+        questionTypes: questionTypeQuantities ? Object.keys(questionTypeQuantities) : questionTypes
     };
 
     jobManager.completeJob(jobId, returnValue);

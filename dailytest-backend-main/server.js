@@ -12,6 +12,8 @@ const questionRoutes = require('./routes/questionRoutes');
 const testRoutes = require('./routes/testRoutes');
 const topicRoutes = require('./routes/topicRoutes');
 const jobRoutes = require('./routes/jobRoutes'); // FIX: This line was missing
+const codeRoutes = require('./routes/codeRoutes'); // NEW: Code execution routes
+const resultRoutes = require('./routes/resultRoutes'); // NEW: Result routes
 const errorHandler = require('./middleware/errorHandler');
 
 require('./utils/queue');
@@ -35,6 +37,8 @@ app.use('/api/questions', questionRoutes);
 app.use('/api/tests', testRoutes);
 app.use('/api/topics', topicRoutes); 
 app.use('/api/jobs', jobRoutes); // FIX: This line was missing
+app.use('/api/code', codeRoutes); // NEW: Code execution routes
+app.use('/api/results', resultRoutes); // NEW: Result routes
 
 // Error Handling Middleware
 app.use(errorHandler);

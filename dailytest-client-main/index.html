@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -10,9 +10,61 @@
     
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <title>Daily Test System</title>
+    
+    <style>
+      :root {
+        color-scheme: light dark;
+        /* Light theme colors */
+        --background: #f0fdf4;
+        --text: #1e293b;
+        --card-bg: #ffffff;
+      }
+      
+      .dark {
+        color-scheme: dark;
+        /* Dark theme colors */
+        --background: #0f172a;
+        --text: #e2e8f0;
+        --card-bg: #1e293b;
+      }
+      
+      body {
+        background-color: var(--background);
+        color: var(--text);
+        transition: background-color 0.3s ease, color 0.3s ease;
+      }
+      
+      .card {
+        background-color: var(--card-bg);
+        transition: background-color 0.3s ease;
+      }
+    </style>
 </head>
 <body>
     <div id="root"></div>
     <script type="module" src="/src/index.jsx"></script>
+    
+    <script>
+      // Check for saved theme preference or respect OS preference
+      const savedTheme = localStorage.getItem('darkMode');
+      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      
+      if (savedTheme === 'true' || (savedTheme === null && prefersDark)) {
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+      }
+      
+      // Listen for system theme changes
+      window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => {
+        if (localStorage.getItem('darkMode') === null) {
+          if (e.matches) {
+            document.documentElement.classList.add('dark');
+          } else {
+            document.documentElement.classList.remove('dark');
+          }
+        }
+      });
+    </script>
 </body>
 </html>
