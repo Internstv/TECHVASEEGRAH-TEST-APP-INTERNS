@@ -27,9 +27,39 @@ const TestAttemptSchema = new mongoose.Schema({
             selectedOption: {
                 type: String,
             },
+            fillInBlankAnswer: {
+                type: String,
+            },
+            codeAnswer: {
+                type: String,
+            },
             isCorrect: {
                 type: Boolean,
+                set: function(value) {
+                    // Ensure isCorrect is always a boolean
+                    return !!value;
+                },
+                default: false
             },
+            // Add fields for detailed scoring
+            questionType: {
+                type: String,
+                enum: ['mcq', 'fill-in-blank', 'code'],
+            },
+            // For coding questions - test case results
+            testCaseResults: [
+                {
+                    input: String,
+                    expected: String,
+                    actual: String,
+                    passed: Boolean
+                }
+            ],
+            // For coding questions - quality score (0-100)
+            qualityScore: {
+                type: Number,
+                default: 0
+            }
         },
     ],
     score: {

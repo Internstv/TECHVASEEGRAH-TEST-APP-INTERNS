@@ -8,7 +8,7 @@ const TestAttempt = require('../models/TestAttempt');
 const User = require('../models/User');
 const LearningTopic = require('../models/LearningTopic');
 const validator = require('validator');
-const { generateMCQQuestions } = require('../utils/openai');
+const { generateMCQQuestions, generateFillInBlankQuestions, generateCodeQuestions } = require('../utils/openai');
 
 // Simple logging utility
 const log = {
@@ -36,7 +36,7 @@ const RETRY_DELAY = 1500; // Start with 1.5 seconds
 
 // Input validation middleware
 const validateQuestionGeneration = (req, res, next) => {
-    const { workerIds, numQuestions, topic, individualTopics, topicMode } = req.body;
+    const { workerIds, numQuestions, topic, individualTopics, topicMode, questionType, questionTypeQuantities } = req.body;
 
     if (!workerIds || !Array.isArray(workerIds) || workerIds.length === 0) {
         return res.status(400).json({ message: 'At least one employee must be selected' });
@@ -51,32 +51,95 @@ const validateQuestionGeneration = (req, res, next) => {
             });
         }
     }
-    const numQuestionsInt = parseInt(numQuestions);
-    if (isNaN(numQuestionsInt) || numQuestionsInt < 1 || numQuestionsInt > 100) {
-        return res.status(400).json({
-            message: 'Number of questions must be between 1 and 100'
-        });
-    }
     
-    // For common mode, we only generate questions once, so the limit is different
-    if (topicMode === 'common') {
-        if (numQuestionsInt * workerIds.length > 5000) {
+    // Handle validation for custom quantities
+    if (questionTypeQuantities) {
+        // Validate that questionTypeQuantities is an object
+        if (typeof questionTypeQuantities !== 'object' || Array.isArray(questionTypeQuantities)) {
             return res.status(400).json({
-                message: `Enterprise limit: Maximum 5000 total questions per request. You requested ${workerIds.length} × ${numQuestionsInt} = ${workerIds.length * numQuestionsInt} questions. Please reduce the number of employees or questions per employee.`
+                message: 'Question type quantities must be an object'
             });
         }
-        if (numQuestionsInt * workerIds.length > 1500) {
-            log.warn(`🏢 LARGE ENTERPRISE REQUEST: ${workerIds.length} workers × ${numQuestionsInt} questions = ${workerIds.length * numQuestionsInt} total questions`);
+        
+        // Validate each quantity
+        let totalQuestions = 0;
+        const validQuestionTypes = ['mcq', 'fill-in-blank', 'code'];
+        for (const [type, quantity] of Object.entries(questionTypeQuantities)) {
+            // Validate question type
+            if (!validQuestionTypes.includes(type)) {
+                return res.status(400).json({
+                    message: `Invalid question type: ${type}. Must be either "mcq", "fill-in-blank", or "code"`
+                });
+            }
+            
+            // Validate quantity
+            const quantityInt = parseInt(quantity);
+            if (isNaN(quantityInt) || quantityInt < 0 || quantityInt > 100) {
+                return res.status(400).json({
+                    message: `Quantity for ${type} must be between 0 and 100`
+                });
+            }
+            
+            totalQuestions += quantityInt;
+        }
+        
+        // Validate total questions
+        if (totalQuestions < 1 || totalQuestions > 100) {
+            return res.status(400).json({
+                message: 'Total number of questions must be between 1 and 100'
+            });
+        }
+        
+        // For common mode, we only generate questions once, so the limit is different
+        if (topicMode === 'common') {
+            if (totalQuestions * workerIds.length > 5000) {
+                return res.status(400).json({
+                    message: `Enterprise limit: Maximum 5000 total questions per request. You requested ${workerIds.length} × ${totalQuestions} = ${workerIds.length * totalQuestions} questions. Please reduce the number of employees or questions per employee.`
+                });
+            }
+            if (totalQuestions * workerIds.length > 1500) {
+                log.warn(`🏢 LARGE ENTERPRISE REQUEST: ${workerIds.length} workers × ${totalQuestions} questions = ${workerIds.length * totalQuestions} total questions`);
+            }
+        } else {
+            // For individual mode, each worker gets their own set of questions
+            if (workerIds.length * totalQuestions > 5000) {
+                return res.status(400).json({
+                    message: `Enterprise limit: Maximum 5000 total questions per request. You requested ${workerIds.length} × ${totalQuestions} = ${workerIds.length * totalQuestions} questions. Please reduce the number of employees or questions per employee.`
+                });
+            }
+            if (workerIds.length * totalQuestions > 1500) {
+                log.warn(`🏢 LARGE ENTERPRISE REQUEST: ${workerIds.length} workers × ${totalQuestions} questions = ${workerIds.length * totalQuestions} total questions`);
+            }
         }
     } else {
-        // For individual mode, each worker gets their own set of questions
-        if (workerIds.length * numQuestionsInt > 5000) {
+        // Use original validation for equal distribution
+        const numQuestionsInt = parseInt(numQuestions);
+        if (isNaN(numQuestionsInt) || numQuestionsInt < 1 || numQuestionsInt > 100) {
             return res.status(400).json({
-                message: `Enterprise limit: Maximum 5000 total questions per request. You requested ${workerIds.length} × ${numQuestionsInt} = ${workerIds.length * numQuestionsInt} questions. Please reduce the number of employees or questions per employee.`
+                message: 'Number of questions must be between 1 and 100'
             });
         }
-        if (workerIds.length * numQuestionsInt > 1500) {
-            log.warn(`🏢 LARGE ENTERPRISE REQUEST: ${workerIds.length} workers × ${numQuestionsInt} questions = ${workerIds.length * numQuestionsInt} total questions`);
+        
+        // For common mode, we only generate questions once, so the limit is different
+        if (topicMode === 'common') {
+            if (numQuestionsInt * workerIds.length > 5000) {
+                return res.status(400).json({
+                    message: `Enterprise limit: Maximum 5000 total questions per request. You requested ${workerIds.length} × ${numQuestionsInt} = ${workerIds.length * numQuestionsInt} questions. Please reduce the number of employees or questions per employee.`
+                });
+            }
+            if (numQuestionsInt * workerIds.length > 1500) {
+                log.warn(`🏢 LARGE ENTERPRISE REQUEST: ${workerIds.length} workers × ${numQuestionsInt} questions = ${workerIds.length * numQuestionsInt} total questions`);
+            }
+        } else {
+            // For individual mode, each worker gets their own set of questions
+            if (workerIds.length * numQuestionsInt > 5000) {
+                return res.status(400).json({
+                    message: `Enterprise limit: Maximum 5000 total questions per request. You requested ${workerIds.length} × ${numQuestionsInt} = ${workerIds.length * numQuestionsInt} questions. Please reduce the number of employees or questions per employee.`
+                });
+            }
+            if (workerIds.length * numQuestionsInt > 1500) {
+                log.warn(`🏢 LARGE ENTERPRISE REQUEST: ${workerIds.length} workers × ${numQuestionsInt} questions = ${workerIds.length * numQuestionsInt} total questions`);
+            }
         }
     }
     
@@ -101,21 +164,65 @@ const validateQuestionGeneration = (req, res, next) => {
             }
         }
     }
+    // Validate questionType(s) if provided
+    const validQuestionTypes = ['mcq', 'fill-in-blank', 'code'];
+    
+    // Handle single questionType (backward compatibility)
+    if (questionType && !validQuestionTypes.includes(questionType)) {
+        return res.status(400).json({
+            message: 'Invalid question type. Must be either "mcq", "fill-in-blank", or "code"'
+        });
+    }
+    
+    // Handle multiple questionTypes
+    if (req.body.questionTypes) {
+        if (!Array.isArray(req.body.questionTypes)) {
+            return res.status(400).json({
+                message: 'Question types must be an array'
+            });
+        }
+        for (const type of req.body.questionTypes) {
+            if (!validQuestionTypes.includes(type)) {
+                return res.status(400).json({
+                    message: `Invalid question type: ${type}. Must be either "mcq", "fill-in-blank", or "code"`
+                });
+            }
+        }
+    }
+    
+    // If no question types are specified, default to mcq
+    if (!questionType && (!req.body.questionTypes || req.body.questionTypes.length === 0)) {
+        // This will default to 'mcq' in the processor
+    }
+    
     next();
 };
 
 // Retry logic for AI generation
-const generateWithRetry = async (topic, count, difficulty, maxRetries = MAX_RETRIES) => {
+const generateWithRetry = async (topic, count, difficulty, questionType = 'mcq', maxRetries = MAX_RETRIES) => {
     let lastError;
     for (let attempt = 0; attempt < maxRetries; attempt++) {
         try {
-            log.info(`Attempt ${attempt + 1} to generate questions for topic: ${topic}`);
-            const questionsObject = await generateMCQQuestions([topic], count, difficulty);
+            log.info(`Attempt ${attempt + 1} to generate ${questionType} questions for topic: ${topic}`);
+            // Use the appropriate generator based on question type
+            let generator;
+            switch (questionType) {
+                case 'fill-in-blank':
+                    generator = generateFillInBlankQuestions;
+                    break;
+                case 'code':
+                    generator = generateCodeQuestions;
+                    break;
+                default: // mcq
+                    generator = generateMCQQuestions;
+            }
+            
+            const questionsObject = await generator([topic], count, difficulty);
             const questions = questionsObject[topic];
             if (questions && questions.length > 0) {
                 return questions;
             }
-            throw new Error('No questions were returned from the AI for this topic.');
+            throw new Error(`No ${questionType} questions were returned from the AI for this topic.`);
         } catch (error) {
             lastError = error;
             log.error(`Attempt ${attempt + 1} failed:`, error.message);
@@ -167,7 +274,7 @@ const getQuestionsForTest = async (req, res, next) => {
 
         const latestQuestionEntry = await Question.findOne({ worker: workerId })
             .sort({ createdAt: -1 })
-            .select('topic timeDuration totalTestDuration isDefaultTopic')
+            .select('topic timeDuration totalTestDuration isDefaultTopic questionType')
             .lean();
 
         if (!latestQuestionEntry) {
@@ -177,6 +284,7 @@ const getQuestionsForTest = async (req, res, next) => {
         const defaultDurationPerQuestion = latestQuestionEntry.timeDuration || 15;
         const totalDuration = latestQuestionEntry.totalTestDuration || 600;
         const isDefaultTopic = latestQuestionEntry.isDefaultTopic || false;
+        const questionType = latestQuestionEntry.questionType || 'mcq';
 
         const existingCompletedAttempt = await TestAttempt.findOne({
             worker: workerId,
@@ -233,9 +341,10 @@ const getQuestionsForTest = async (req, res, next) => {
         const questionsToSend = questions.map(q => ({
             _id: q._id,
             questionText: q.questionText,
-            options: q.options,
-            correctOption: q.correctAnswer,
-            timeDuration: q.timeDuration
+            options: q.options, // Will be undefined for fill-in-blank questions
+            correctOption: q.correctAnswer, // For MCQ, this is the index; for fill-in-blank, this is the answer text
+            timeDuration: q.timeDuration,
+            questionType: q.questionType || 'mcq' // Include question type in response
         }));
 
         res.json({
@@ -249,6 +358,7 @@ const getQuestionsForTest = async (req, res, next) => {
             status: testAttempt.status,
             latestTopic: latestTopic,
             isDefaultTopic: isDefaultTopic,
+            questionType: questionType,
             notification: isDefaultTopic 
                 ? 'Note: This test uses default general topics as no specific topics were assigned to you.' 
                 : null
@@ -292,7 +402,7 @@ const updateTestAttemptProgress = async (req, res, next) => {
 // @access  Private/Admin
 const updateQuestion = async (req, res, next) => {
     const { id } = req.params;
-    const { questionText, options, correctAnswer, topic, difficulty, timeDuration, totalTestDuration } = req.body;
+    const { questionText, options, correctAnswer, topic, difficulty, timeDuration, totalTestDuration, questionType } = req.body;
 
     try {
         const question = await Question.findById(id);
@@ -300,20 +410,37 @@ const updateQuestion = async (req, res, next) => {
             return res.status(404).json({ message: 'Question not found.' });
         }
         if (questionText) question.questionText = questionText;
-        if (options && Array.isArray(options) && options.length === 4) {
-            question.options = options;
-        } else if (options) {
-            return res.status(400).json({ message: 'Options must be an array of exactly 4 strings.' });
+        
+        // Handle question type changes
+        if (questionType) {
+            question.questionType = questionType;
         }
-        if (correctAnswer !== undefined && options) {
-            const correctOptionIndex = options.findIndex(
-                (opt) => String(opt).trim().toLowerCase() === String(correctAnswer).trim().toLowerCase()
-            );
-            if (correctOptionIndex === -1) {
-                return res.status(400).json({ message: 'Correct answer must be one of the provided options.' });
+        
+        // For fill-in-blank questions
+        if (question.questionType === 'fill-in-blank') {
+            if (correctAnswer) {
+                question.correctAnswer = correctAnswer; // Store the actual answer text
+                question.options = undefined; // Clear options for fill-in-blank
             }
-            question.correctAnswer = correctOptionIndex;
+        } 
+        // For MCQ questions
+        else {
+            if (options && Array.isArray(options) && options.length === 4) {
+                question.options = options;
+            } else if (options) {
+                return res.status(400).json({ message: 'Options must be an array of exactly 4 strings for MCQ questions.' });
+            }
+            if (correctAnswer !== undefined && options) {
+                const correctOptionIndex = options.findIndex(
+                    (opt) => String(opt).trim().toLowerCase() === String(correctAnswer).trim().toLowerCase()
+                );
+                if (correctOptionIndex === -1) {
+                    return res.status(400).json({ message: 'Correct answer must be one of the provided options.' });
+                }
+                question.correctAnswer = correctOptionIndex;
+            }
         }
+        
         if (topic) question.topic = topic;
         if (difficulty) question.difficulty = difficulty;
         if (timeDuration) question.timeDuration = parseInt(timeDuration, 10);
@@ -348,7 +475,7 @@ const deleteQuestion = async (req, res, next) => {
 // @route   GET /api/questions
 // @access  Private/Admin
 const getAllQuestions = async (req, res, next) => {
-    const { topic, date, workerId, includeDefaultTopics } = req.query;
+    const { topic, date, workerId, includeDefaultTopics, questionType } = req.query;
     try {
         let query = {};
         if (workerId && mongoose.Types.ObjectId.isValid(workerId)) {
@@ -359,6 +486,9 @@ const getAllQuestions = async (req, res, next) => {
         }
         if (includeDefaultTopics !== undefined) {
             query.isDefaultTopic = includeDefaultTopics === 'true';
+        }
+        if (questionType) {
+            query.questionType = questionType;
         }
         if (date) {
             const startOfDay = new Date(date);
@@ -378,7 +508,9 @@ const getAllQuestions = async (req, res, next) => {
             totalQuestions: questions.length,
             uniqueWorkers: [...new Set(questions.map(q => q.worker?._id?.toString()))].length,
             defaultTopicQuestions: questions.filter(q => q.isDefaultTopic).length,
-            specificTopicQuestions: questions.filter(q => !q.isDefaultTopic).length
+            specificTopicQuestions: questions.filter(q => !q.isDefaultTopic).length,
+            mcqQuestions: questions.filter(q => q.questionType === 'mcq' || !q.questionType).length,
+            fillInBlankQuestions: questions.filter(q => q.questionType === 'fill-in-blank').length
         };
         res.status(200).json({
             questions,
@@ -406,7 +538,7 @@ const getQuestionStats = async (req, res, next) => {
             { $match: dateQuery },
             {
                 $group: {
-                    _id: { worker: '$worker', isDefaultTopic: '$isDefaultTopic' },
+                    _id: { worker: '$worker', isDefaultTopic: '$isDefaultTopic', questionType: '$questionType' },
                     count: { $sum: 1 },
                     topics: { $addToSet: '$topic' }
                 }
@@ -417,6 +549,8 @@ const getQuestionStats = async (req, res, next) => {
                     totalQuestions: { $sum: '$count' },
                     defaultTopicQuestions: { $sum: { $cond: ['$_id.isDefaultTopic', '$count', 0] } },
                     specificTopicQuestions: { $sum: { $cond: ['$_id.isDefaultTopic', 0, '$count'] } },
+                    mcqQuestions: { $sum: { $cond: [{ $eq: ['$_id.questionType', 'mcq'] }, '$count', 0] } },
+                    fillInBlankQuestions: { $sum: { $cond: [{ $eq: ['$_id.questionType', 'fill-in-blank'] }, '$count', 0] } },
                     uniqueTopics: { $push: '$topics' }
                 }
             },
@@ -441,6 +575,8 @@ const getQuestionStats = async (req, res, next) => {
                     totalQuestions: 1,
                     defaultTopicQuestions: 1,
                     specificTopicQuestions: 1,
+                    mcqQuestions: 1,
+                    fillInBlankQuestions: 1,
                     uniqueTopics: { $reduce: { input: '$uniqueTopics', initialValue: [], in: { $setUnion: ['$$value', '$$this'] } } }
                 }
             },
@@ -451,6 +587,8 @@ const getQuestionStats = async (req, res, next) => {
             totalQuestions: stats.reduce((sum, s) => sum + s.totalQuestions, 0),
             workersWithDefaultTopics: stats.filter(s => s.defaultTopicQuestions > 0).length,
             workersWithSpecificTopics: stats.filter(s => s.specificTopicQuestions > 0).length,
+            totalMCQQuestions: stats.reduce((sum, s) => sum + (s.mcqQuestions || 0), 0),
+            totalFillInBlankQuestions: stats.reduce((sum, s) => sum + (s.fillInBlankQuestions || 0), 0),
             averageQuestionsPerWorker: stats.length > 0
                 ? Math.round(stats.reduce((sum, s) => sum + s.totalQuestions, 0) / stats.length)
                 : 0
@@ -517,7 +655,7 @@ const validateTopics = async (req, res, next) => {
 // @route   POST /api/questions/retry
 // @access  Private/Admin
 const retryFailedGeneration = async (req, res, next) => {
-    const { failedWorkers, numQuestions, difficulty, timeDuration, totalTestDuration, fallbackToDefault } = req.body;
+    const { failedWorkers, numQuestions, difficulty, timeDuration, totalTestDuration, fallbackToDefault, questionType = 'mcq' } = req.body;
     if (!failedWorkers || !Array.isArray(failedWorkers) || failedWorkers.length === 0) {
         return res.status(400).json({ message: 'No failed workers to retry.' });
     }
@@ -552,10 +690,10 @@ const retryFailedGeneration = async (req, res, next) => {
                     const topic = topicsToUse[i];
                     const questionsForThisTopic = baseQuestionsPerTopic + (i < remainingQuestions ? 1 : 0);
                     try {
-                        const questions = await generateWithRetry(topic, questionsForThisTopic, difficulty);
+                        const questions = await generateWithRetry(topic, questionsForThisTopic, difficulty, questionType);
                         generatedQuestions.push(...questions.slice(0, questionsForThisTopic));
                     } catch (error) {
-                        log.error(`Failed to generate questions for topic ${topic}:`, error);
+                        log.error(`Failed to generate ${questionType} questions for topic ${topic}:`, error);
                     }
                 }
                 if (generatedQuestions.length === 0) {
@@ -563,18 +701,34 @@ const retryFailedGeneration = async (req, res, next) => {
                     continue;
                 }
                 const questionsToSave = generatedQuestions.slice(0, targetQuestions).map(q => {
-                    const correctOptionIndex = q.options.findIndex(opt => String(opt).trim().toLowerCase() === String(q.correctAnswer).trim().toLowerCase());
-                    return {
-                        worker: workerId,
-                        topic: topicsToUse.join(', '),
-                        questionText: q.questionText,
-                        options: q.options,
-                        correctAnswer: correctOptionIndex !== -1 ? correctOptionIndex : 0,
-                        difficulty: q.difficulty || difficulty,
-                        timeDuration: parseInt(timeDuration, 10),
-                        totalTestDuration: parseInt(totalTestDuration, 10),
-                        isDefaultTopic: fallbackToDefault && dbTopics.length === 0
-                    };
+                    // Handle fill-in-blank vs MCQ questions
+                    if (questionType === 'fill-in-blank') {
+                        return {
+                            worker: workerId,
+                            topic: topicsToUse.join(', '),
+                            questionText: q.questionText,
+                            questionType: 'fill-in-blank',
+                            correctAnswer: q.correctAnswer, // Store the actual answer text
+                            difficulty: difficulty,
+                            timeDuration: parseInt(timeDuration, 10),
+                            totalTestDuration: parseInt(totalTestDuration, 10),
+                            isDefaultTopic: fallbackToDefault && dbTopics.length === 0
+                        };
+                    } else {
+                        const correctOptionIndex = q.options.findIndex(opt => String(opt).trim().toLowerCase() === String(q.correctAnswer).trim().toLowerCase());
+                        return {
+                            worker: workerId,
+                            topic: topicsToUse.join(', '),
+                            questionText: q.questionText,
+                            questionType: 'mcq',
+                            options: q.options,
+                            correctAnswer: correctOptionIndex !== -1 ? correctOptionIndex : 0,
+                            difficulty: q.difficulty || difficulty,
+                            timeDuration: parseInt(timeDuration, 10),
+                            totalTestDuration: parseInt(totalTestDuration, 10),
+                            isDefaultTopic: fallbackToDefault && dbTopics.length === 0
+                        };
+                    }
                 });
                 const bulkOps = questionsToSave.map(q => ({ insertOne: { document: q } }));
                 await Question.bulkWrite(bulkOps, { session });
@@ -582,7 +736,8 @@ const retryFailedGeneration = async (req, res, next) => {
                     workerId,
                     workerName: worker.name,
                     questionsGenerated: questionsToSave.length,
-                    usedDefaultTopics: fallbackToDefault && dbTopics.length === 0
+                    usedDefaultTopics: fallbackToDefault && dbTopics.length === 0,
+                    questionType
                 });
                 totalQuestionsGenerated += questionsToSave.length;
             } catch (error) {
@@ -606,6 +761,48 @@ const retryFailedGeneration = async (req, res, next) => {
     }
 };
 
+// @desc    Generate a single code question snippet using AI
+// @route   POST /api/questions/generate-code-question
+// @access  Private/Admin
+const generateCodeQuestionSnippet = async (req, res, next) => {
+    try {
+        const { topic, language, difficulty } = req.body;
+        
+        if (!topic || !language) {
+            return res.status(400).json({ message: 'Topic and language are required' });
+        }
+        
+        // Use the existing code question generator
+        const { generateCodeQuestions } = require('../utils/openai');
+        
+        // Generate a single code question
+        const result = await generateCodeQuestions([topic], 1, difficulty || 'Medium');
+        
+        // Extract the generated question
+        const questions = result[topic];
+        if (!questions || questions.length === 0) {
+            return res.status(500).json({ message: 'Failed to generate code question' });
+        }
+        
+        const generatedQuestion = questions[0];
+        
+        res.status(200).json({
+            success: true,
+            question: {
+                questionText: generatedQuestion.questionText,
+                codeSnippet: generatedQuestion.codeSnippet,
+                solution: generatedQuestion.solution,
+                testCases: generatedQuestion.testCases,
+                language: generatedQuestion.language || language,
+                difficulty: difficulty || 'Medium'
+            }
+        });
+    } catch (error) {
+        log.error("Error in generateCodeQuestionSnippet:", error);
+        res.status(500).json({ message: 'Server error while generating code question.' });
+    }
+};
+
 module.exports = {
     generateAndStoreQuestions,
     getQuestionsForTest,
@@ -615,5 +812,6 @@ module.exports = {
     updateTestAttemptProgress,
     getQuestionStats,
     validateTopics,
-    retryFailedGeneration
+    retryFailedGeneration,
+    generateCodeQuestionSnippet // Export the new function
 };

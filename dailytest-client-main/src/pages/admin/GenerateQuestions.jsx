@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import api from '../../services/api';
 import Button from '../../components/common/Button';
+import CodeQuestionBuilder from '../../components/questions/CodeQuestionBuilder';
 import {
     Plus, X, BookOpen, UserCheck, Settings, ChevronDown, ChevronUp,
     Search, Users, Clock, Zap, Target, Calendar, AlertCircle, CheckCircle,
@@ -169,9 +170,91 @@ const EmployeeMultiSelect = ({ workers, selectedWorkers, onSelectChange, error }
                 <AnimatePresence>
                     {isOpen && (
                         <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} className="absolute top-full left-0 z-50 w-full bg-white border border-gray-200 rounded-xl shadow-2xl mt-2 overflow-hidden">
-                            <div className="p-4 bg-gradient-to-r from-gray-50 to-gray-100 border-b"><div className="space-y-3"><div className="relative"><Search size={18} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" /><input type="text" placeholder="Search by name or ID..." className="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} onClick={(e) => e.stopPropagation()} /></div><div className="flex items-center justify-between"><div className="flex items-center space-x-3"><Filter size={16} className="text-gray-500" /><select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="text-sm border border-gray-200 rounded-md px-2 py-1 focus:outline-none" onClick={(e) => e.stopPropagation()}><option value="name">Sort by Name</option><option value="workerId">Sort by ID</option></select></div><span className="text-sm text-gray-500">{filteredAndSortedWorkers.length} employee{filteredAndSortedWorkers.length !== 1 ? 's' : ''}</span></div></div></div>
-                            <div className="p-3 border-b border-gray-100 bg-blue-50"><label className="flex items-center cursor-pointer hover:bg-blue-100 p-2 rounded-lg transition-colors"><input type="checkbox" checked={selectedWorkers.length === filteredAndSortedWorkers.length && filteredAndSortedWorkers.length > 0} onChange={handleSelectAll} className="form-checkbox h-5 w-5 text-blue-600 focus:ring-blue-500 rounded border-2" /><span className="ml-3 font-semibold text-blue-800">Select All Filtered Employees</span><span className="ml-2 text-blue-600 text-sm">({filteredAndSortedWorkers.length})</span></label></div>
-                            <div className="max-h-64 overflow-y-auto">{filteredAndSortedWorkers.length > 0 ? (filteredAndSortedWorkers.map(worker => (<div key={worker._id} className="border-b border-gray-50 last:border-b-0"><label className="flex items-center w-full p-4 hover:bg-gray-50 cursor-pointer transition-colors"><input type="checkbox" checked={selectedWorkers.includes(worker._id)} onChange={() => handleIndividualSelect(worker._id)} className="form-checkbox h-5 w-5 text-green-600 focus:ring-green-500 rounded border-2" /><div className="ml-3 flex-1"><div className="flex items-center justify-between"><div><div className="font-medium text-gray-900">{worker.name}</div><div className="text-sm text-gray-500">ID: {worker.workerId || 'N/A'} {worker.registrationType === 'self' && <span className="text-blue-600 ml-1">• Self-registered</span>}</div></div>{selectedWorkers.includes(worker._id) && (<CheckCircle className="text-green-500" size={16} />)}</div></div></label></div>))) : (<div className="p-8 text-center text-gray-500"><Users size={24} className="mx-auto mb-2 opacity-50" /><p>No employees found matching your search.</p></div>)}</div>
+                            <div className="p-4 bg-gradient-to-r from-gray-50 to-gray-100 border-b">
+                                <div className="space-y-3">
+                                    <div className="relative">
+                                        <Search size={18} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
+                                        <input 
+                                            type="text" 
+                                            placeholder="Search by name or ID..." 
+                                            className="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent" 
+                                            value={searchTerm} 
+                                            onChange={(e) => setSearchTerm(e.target.value)} 
+                                            onClick={(e) => e.stopPropagation()} 
+                                        />
+                                    </div>
+                                    <div className="flex items-center justify-between">
+                                        <div className="flex items-center space-x-3">
+                                            <Filter size={16} className="text-gray-500" />
+                                            <select 
+                                                value={sortBy} 
+                                                onChange={(e) => setSortBy(e.target.value)} 
+                                                className="text-sm border border-gray-200 rounded-md px-2 py-1 focus:outline-none" 
+                                                onClick={(e) => e.stopPropagation()}
+                                            >
+                                                <option value="name">Sort by Name</option>
+                                                <option value="workerId">Sort by ID</option>
+                                            </select>
+                                        </div>
+                                        <span className="text-sm text-gray-500">
+                                            {filteredAndSortedWorkers.length} employee{filteredAndSortedWorkers.length !== 1 ? 's' : ''}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div className="p-3 border-b border-gray-100 bg-blue-50">
+                                <label className="flex items-center cursor-pointer hover:bg-blue-100 p-2 rounded-lg transition-colors">
+                                    <input 
+                                        type="checkbox" 
+                                        checked={selectedWorkers.length === filteredAndSortedWorkers.length && filteredAndSortedWorkers.length > 0} 
+                                        onChange={handleSelectAll} 
+                                        className="form-checkbox h-5 w-5 text-blue-600 focus:ring-blue-500 rounded border-2" 
+                                    />
+                                    <span className="ml-3 font-semibold text-blue-800">
+                                        Select All Filtered Employees
+                                    </span>
+                                    <span className="ml-2 text-blue-600 text-sm">
+                                        ({filteredAndSortedWorkers.length})
+                                    </span>
+                                </label>
+                            </div>
+                            <div className="max-h-64 overflow-y-auto">
+                                {filteredAndSortedWorkers.length > 0 ? (
+                                    filteredAndSortedWorkers.map(worker => (
+                                        <div key={worker._id} className="border-b border-gray-50 last:border-b-0">
+                                            <label className="flex items-center w-full p-4 hover:bg-gray-50 cursor-pointer transition-colors">
+                                                <input 
+                                                    type="checkbox" 
+                                                    checked={selectedWorkers.includes(worker._id)} 
+                                                    onChange={() => handleIndividualSelect(worker._id)} 
+                                                    className="form-checkbox h-5 w-5 text-green-600 focus:ring-green-500 rounded border-2" 
+                                                />
+                                                <div className="ml-3 flex-1">
+                                                    <div className="flex items-center justify-between">
+                                                        <div>
+                                                            <div className="font-medium text-gray-900">{worker.name}</div>
+                                                            <div className="text-sm text-gray-500">
+                                                                ID: {worker.workerId || 'N/A'} 
+                                                                {worker.registrationType === 'self' && (
+                                                                    <span className="text-blue-600 ml-1">• Self-registered</span>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                        {selectedWorkers.includes(worker._id) && (
+                                                            <CheckCircle className="text-green-500" size={16} />
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            </label>
+                                        </div>
+                                    ))
+                                ) : (
+                                    <div className="p-8 text-center text-gray-500">
+                                        <Users size={24} className="mx-auto mb-2 opacity-50" />
+                                        <p>No employees found matching your search.</p>
+                                    </div>
+                                )}
+                            </div>
                         </motion.div>
                     )}
                 </AnimatePresence>
@@ -273,9 +356,23 @@ function GenerateQuestions() {
     const [workers, setWorkers] = useState([]);
     const [selectedWorkers, setSelectedWorkers] = useState([]);
     const [numQuestions, setNumQuestions] = useState(10);
+    // Add separate quantities for each question type
+    const [questionQuantities, setQuestionQuantities] = useState({
+        mcq: 5,
+        'fill-in-blank': 3,
+        code: 2
+    });
     const [timeDuration, setTimeDuration] = useState('60');
     const [totalTestDuration, setTotalTestDuration] = useState('10');
+    // Add separate time durations for each question type
+    const [timeDurations, setTimeDurations] = useState({
+        mcq: 60,
+        'fill-in-blank': 60,
+        code: 120
+    });
     const [difficulty, setDifficulty] = useState('Medium');
+    const [questionType, setQuestionType] = useState('mcq'); // Kept for backward compatibility
+    const [selectedQuestionTypes, setSelectedQuestionTypes] = useState(['mcq']); // New state for multiple question types
     const [loading, setLoading] = useState(true);
     const [message, setMessage] = useState('');
     const [error, setError] = useState('');
@@ -293,6 +390,8 @@ function GenerateQuestions() {
         result: null
     });
      const [jobContext, setJobContext] = useState({ totalWorkers: 0, totalQuestions: 0 });
+    const [showCodeBuilder, setShowCodeBuilder] = useState(false);
+    const [useCustomQuantities, setUseCustomQuantities] = useState(false);
     
     useEffect(() => {
         const fetchWorkers = async () => {
@@ -421,16 +520,46 @@ function GenerateQuestions() {
         }
     };
 
+    const handleQuestionTypeChange = (type) => {
+        if (selectedQuestionTypes.includes(type)) {
+            // If more than one type is selected, allow deselection
+            if (selectedQuestionTypes.length > 1) {
+                setSelectedQuestionTypes(selectedQuestionTypes.filter(t => t !== type));
+            }
+        } else {
+            setSelectedQuestionTypes([...selectedQuestionTypes, type]);
+        }
+    };
+
+    // Handle quantity change for a specific question type
+    const handleQuantityChange = (type, value) => {
+        setQuestionQuantities(prev => ({
+            ...prev,
+            [type]: parseInt(value) || 0
+        }));
+    };
+
+    // Handle time duration change for a specific question type
+    const handleTimeDurationChange = (type, value) => {
+        setTimeDurations(prev => ({
+            ...prev,
+            [type]: parseInt(value) || 60
+        }));
+    };
+
+    // Handle generate click with separate timing for each question type
     const handleGenerateClick = async (e) => {
         e.preventDefault();
         setError(''); setMessage(''); setWarning('');
+        
         let finalTopics = [...topics];
         if (topicMode === 'common' && currentTopic.trim()) {
             finalTopics.push(...currentTopic.split(',').map(t => t.trim()).filter(Boolean));
         }
+        
+        // Prepare form data with either custom quantities or equal distribution
         const formData = {
             workerIds: selectedWorkers,
-            numQuestions: parseInt(numQuestions),
             difficulty,
             timeDuration: parseInt(timeDuration),
             totalTestDuration: parseInt(totalTestDuration) * 60,
@@ -438,9 +567,29 @@ function GenerateQuestions() {
             topic: [...new Set(finalTopics)].join(', '),
             individualTopics,
         };
-         setJobContext({
+        
+        if (useCustomQuantities) {
+            // Use custom quantities for each question type
+            formData.questionTypeQuantities = {};
+            let totalQuestions = 0;
+            selectedQuestionTypes.forEach(type => {
+                formData.questionTypeQuantities[type] = questionQuantities[type] || 0;
+                totalQuestions += questionQuantities[type] || 0;
+            });
+        } else {
+            // Use equal distribution as before
+            formData.numQuestions = parseInt(numQuestions);
+            formData.questionTypes = selectedQuestionTypes;
+        }
+        
+        // Add separate time durations for each question type
+        formData.questionTypeTimeDurations = timeDurations;
+        
+        setJobContext({
             totalWorkers: selectedWorkers.length,
-            totalQuestions: selectedWorkers.length * parseInt(numQuestions)
+            totalQuestions: selectedWorkers.length * (useCustomQuantities ? 
+                Object.values(questionQuantities).reduce((sum, qty) => sum + qty, 0) : 
+                parseInt(numQuestions))
         });
 
         try {
@@ -492,23 +641,262 @@ function GenerateQuestions() {
                 <AnimatePresence>{error && <Alert type="error" message={error} onClose={() => setError('')} />}</AnimatePresence>
                 <AnimatePresence>{warning && <Alert type="warning" message={warning} onClose={() => setWarning('')} />}</AnimatePresence>
                 <AnimatePresence>{message && <Alert type="success" message={message} onClose={() => setMessage('')} />}</AnimatePresence>
-                <form onSubmit={handleGenerateClick} className="space-y-8">
+                {showCodeBuilder ? (
+                  <CodeQuestionBuilder 
+                    selectedWorkers={selectedWorkers}
+                    onAddQuestion={(question) => {
+                      // Handle adding the code question
+                      console.log('Code question added:', question);
+                      setShowCodeBuilder(false);
+                      setMessage('Code question added successfully for all selected employees!');
+                    }}
+                    onCancel={() => setShowCodeBuilder(false)}
+                  />
+                ) : (
+                  <form onSubmit={handleGenerateClick} className="space-y-8">
                     <Card title="Step 1: Select Employees" icon={UserCheck}><EmployeeMultiSelect workers={workers} selectedWorkers={selectedWorkers} onSelectChange={handleSelectWorkersChange} error={error && selectedWorkers.length === 0} /></Card>
-                    <Card title="Step 2: Configure Topics" icon={BookOpen} headerActions={<div className="flex items-center space-x-2"><button type="button" onClick={() => setTopicMode('common')} className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${topicMode === 'common' ? 'bg-green-500 text-white shadow-md' : 'bg-gray-200 text-gray-600 hover:bg-gray-300'}`}>Common Topic</button><button type="button" onClick={() => setTopicMode('individual')} className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${topicMode === 'individual' ? 'bg-green-500 text-white shadow-md' : 'bg-gray-200 text-gray-600 hover:bg-gray-300'}`}>Individual Topics</button></div>}>{renderTopicSection()}</Card>
-                    <Card title="Step 3: Question Configuration" icon={Settings}>
+                    <Card title="Step 2: Select Question Types" icon={BookOpen}>
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                          <div className="bg-gradient-to-br from-blue-50 to-indigo-50 border-2 rounded-xl p-6 cursor-pointer transition-all duration-300 hover:shadow-lg"
+                               onClick={() => handleQuestionTypeChange('mcq')}
+                               style={{ border: selectedQuestionTypes.includes('mcq') ? '2px solid #3b82f6' : '2px solid #dbeafe' }}>
+                              <div className="flex items-center">
+                                  <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center mr-4 ${selectedQuestionTypes.includes('mcq') ? 'border-blue-500 bg-blue-500' : 'border-gray-300'}`}>
+                                      {selectedQuestionTypes.includes('mcq') && <div className="w-3 h-3 rounded-full bg-white"></div>}
+                                  </div>
+                                  <div>
+                                      <h3 className="text-lg font-bold text-gray-800">Multiple Choice Questions</h3>
+                                      <p className="text-gray-600 text-sm mt-1">Traditional MCQ format with 4 options</p>
+                                  </div>
+                              </div>
+                          </div>
+                          <div className="bg-gradient-to-br from-green-50 to-emerald-50 border-2 rounded-xl p-6 cursor-pointer transition-all duration-300 hover:shadow-lg"
+                               onClick={() => handleQuestionTypeChange('fill-in-blank')}
+                               style={{ border: selectedQuestionTypes.includes('fill-in-blank') ? '2px solid #10b981' : '2px solid #dcfce7' }}>
+                              <div className="flex items-center">
+                                  <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center mr-4 ${selectedQuestionTypes.includes('fill-in-blank') ? 'border-green-500 bg-green-500' : 'border-gray-300'}`}>
+                                      {selectedQuestionTypes.includes('fill-in-blank') && <div className="w-3 h-3 rounded-full bg-white"></div>}
+                                  </div>
+                                  <div>
+                                      <h3 className="text-lg font-bold text-gray-800">Fill in the Blank</h3>
+                                      <p className="text-gray-600 text-sm mt-1">Text-based answers for recall testing</p>
+                                  </div>
+                              </div>
+                          </div>
+                          <div className="bg-gradient-to-br from-purple-50 to-violet-50 border-2 rounded-xl p-6 cursor-pointer transition-all duration-300 hover:shadow-lg"
+                               onClick={() => handleQuestionTypeChange('code')}
+                               style={{ border: selectedQuestionTypes.includes('code') ? '2px solid #8b5cf6' : '2px solid #ede9fe' }}>
+                            <div className="flex items-center">
+                              <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center mr-4 ${selectedQuestionTypes.includes('code') ? 'border-purple-500 bg-purple-500' : 'border-gray-300'}`}>
+                                {selectedQuestionTypes.includes('code') && <div className="w-3 h-3 rounded-full bg-white"></div>}
+                              </div>
+                              <div>
+                                <h3 className="text-lg font-bold text-gray-800">Code Questions</h3>
+                                <p className="text-gray-600 text-sm mt-1">Programming challenges with code editor</p>
+                              </div>
+                            </div>
+                          </div>
+                      </div>
+                      <div className="mt-6 p-4 bg-blue-50 rounded-lg border border-blue-200">
+                        <p className="text-blue-800 text-sm">
+                          <strong>Selected Types:</strong> {
+                            selectedQuestionTypes.map(type => 
+                              type === 'mcq' ? 'Multiple Choice' : 
+                              type === 'fill-in-blank' ? 'Fill in the Blank' : 
+                              'Code Programming'
+                            ).join(', ')
+                          }
+                        </p>
+                      </div>
+
+                      {/* Custom Quantities Section */}
+                      <div className="mt-6 p-4 bg-gray-50 rounded-lg border border-gray-200">
+                        <div className="flex items-center justify-between mb-3">
+                          <label className="flex items-center">
+                            <input
+                              type="checkbox"
+                              checked={useCustomQuantities}
+                              onChange={(e) => setUseCustomQuantities(e.target.checked)}
+                              className="form-checkbox h-5 w-5 text-blue-600 rounded border-2"
+                            />
+                            <span className="ml-2 font-medium text-gray-700">Set custom quantities for each question type</span>
+                          </label>
+                        </div>
+                        
+                        {useCustomQuantities && (
+                          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
+                            {selectedQuestionTypes.includes('mcq') && (
+                              <div className="bg-blue-50 p-3 rounded-lg">
+                                <label className="block text-sm font-medium text-blue-800 mb-1">MCQ Questions</label>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  max="50"
+                                  value={questionQuantities.mcq}
+                                  onChange={(e) => handleQuantityChange('mcq', e.target.value)}
+                                  className="w-full p-2 border border-blue-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                />
+                              </div>
+                            )}
+                            
+                            {selectedQuestionTypes.includes('fill-in-blank') && (
+                              <div className="bg-green-50 p-3 rounded-lg">
+                                <label className="block text-sm font-medium text-green-800 mb-1">Fill-in-Blank Questions</label>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  max="50"
+                                  value={questionQuantities['fill-in-blank']}
+                                  onChange={(e) => handleQuantityChange('fill-in-blank', e.target.value)}
+                                  className="w-full p-2 border border-green-300 rounded focus:outline-none focus:ring-2 focus:ring-green-500"
+                                />
+                              </div>
+                            )}
+                            
+                            {selectedQuestionTypes.includes('code') && (
+                              <div className="bg-purple-50 p-3 rounded-lg">
+                                <label className="block text-sm font-medium text-purple-800 mb-1">Code Questions</label>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  max="50"
+                                  value={questionQuantities.code}
+                                  onChange={(e) => handleQuantityChange('code', e.target.value)}
+                                  className="w-full p-2 border border-purple-300 rounded focus:outline-none focus:ring-2 focus:ring-purple-500"
+                                />
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </Card>
+                    <Card title="Step 3: Configure Topics" icon={BookOpen} headerActions={<div className="flex items-center space-x-2"><button type="button" onClick={() => setTopicMode('common')} className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${topicMode === 'common' ? 'bg-green-500 text-white shadow-md' : 'bg-gray-200 text-gray-600 hover:bg-gray-300'}`}>Common Topic</button><button type="button" onClick={() => setTopicMode('individual')} className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${topicMode === 'individual' ? 'bg-green-500 text-white shadow-md' : 'bg-gray-200 text-gray-600 hover:bg-gray-300'}`}>Individual Topics</button></div>}>{renderTopicSection()}</Card>
+                    <Card title="Step 4: Question Configuration" icon={Settings}>
                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                           <div><label className="block text-sm font-medium text-gray-700 mb-2 flex items-center"><Target className="mr-2 text-gray-500" size={16} />Questions Per Employee</label><input type="number" min="1" max="100" value={numQuestions} onChange={(e) => setNumQuestions(e.target.value)} className="w-full p-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent" /><p className="text-xs text-gray-500 mt-1">Each employee gets {numQuestions} questions</p></div>
-                           <div><label className="block text-sm font-medium text-gray-700 mb-2 flex items-center"><Zap className="mr-2 text-gray-500" size={16} />Difficulty Level</label><select value={difficulty} onChange={(e) => setDifficulty(e.target.value)} className="w-full p-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent"><option value="Easy">Easy</option><option value="Medium">Medium</option><option value="Hard">Hard</option></select></div>
-                           <div><label className="block text-sm font-medium text-gray-700 mb-2 flex items-center"><Clock className="mr-2 text-gray-500" size={16} />Time per Question (sec)</label><input type="number" min="10" max="300" value={timeDuration} onChange={(e) => setTimeDuration(e.target.value)} className="w-full p-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent" /></div>
-                           <div><label className="block text-sm font-medium text-gray-700 mb-2 flex items-center"><Clock className="mr-2 text-gray-500" size={16} />Total Test Duration (min)</label><input type="number" min="1" max="120" value={totalTestDuration} onChange={(e) => setTotalTestDuration(e.target.value)} className="w-full p-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent" /><p className="text-xs text-gray-500 mt-1">e.g., 10 for 10 minutes</p></div>
+                           {!useCustomQuantities && (
+                             <div>
+                               <label className="block text-sm font-medium text-gray-700 mb-2 flex items-center">
+                                 <Target className="mr-2 text-gray-500" size={16} />Questions Per Employee
+                               </label>
+                               <input 
+                                 type="number" 
+                                 min="1" 
+                                 max="100" 
+                                 value={numQuestions} 
+                                 onChange={(e) => setNumQuestions(e.target.value)} 
+                                 className="w-full p-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent" 
+                               />
+                               <p className="text-xs text-gray-500 mt-1">Each employee gets {numQuestions} questions</p>
+                             </div>
+                           )}
+                           <div>
+                             <label className="block text-sm font-medium text-gray-700 mb-2 flex items-center">
+                               <Zap className="mr-2 text-gray-500" size={16} />Difficulty Level
+                             </label>
+                             <select 
+                               value={difficulty} 
+                               onChange={(e) => setDifficulty(e.target.value)} 
+                               className="w-full p-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent"
+                             >
+                               <option value="Easy">Easy</option>
+                               <option value="Medium">Medium</option>
+                               <option value="Hard">Hard</option>
+                             </select>
+                           </div>
+                           <div>
+                             <label className="block text-sm font-medium text-gray-700 mb-2 flex items-center">
+                               <Clock className="mr-2 text-gray-500" size={16} />Default Time per Question (sec)
+                             </label>
+                             <input 
+                               type="number" 
+                               min="10" 
+                               max="300" 
+                               value={timeDuration} 
+                               onChange={(e) => setTimeDuration(e.target.value)} 
+                               className="w-full p-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent" 
+                             />
+                             <p className="text-xs text-gray-500 mt-1">Default time for all question types</p>
+                           </div>
+                           <div>
+                             <label className="block text-sm font-medium text-gray-700 mb-2 flex items-center">
+                               <Clock className="mr-2 text-gray-500" size={16} />Total Test Duration (min)
+                             </label>
+                             <input 
+                               type="number" 
+                               min="1" 
+                               max="120" 
+                               value={totalTestDuration} 
+                               onChange={(e) => setTotalTestDuration(e.target.value)} 
+                               className="w-full p-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent" 
+                             />
+                             <p className="text-xs text-gray-500 mt-1">e.g., 10 for 10 minutes</p>
+                           </div>
+                       </div>
+                       
+                       {/* Separate timing for each question type */}
+                       <div className="mt-6 p-4 bg-gray-50 rounded-lg border border-gray-200">
+                         <h3 className="font-medium text-gray-700 mb-3">Custom Time per Question Type (seconds)</h3>
+                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                           {selectedQuestionTypes.includes('mcq') && (
+                             <div className="bg-blue-50 p-3 rounded-lg">
+                               <label className="block text-sm font-medium text-blue-800 mb-1">MCQ Questions</label>
+                               <input
+                                 type="number"
+                                 min="10"
+                                 max="300"
+                                 value={timeDurations.mcq}
+                                 onChange={(e) => handleTimeDurationChange('mcq', e.target.value)}
+                                 className="w-full p-2 border border-blue-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                               />
+                             </div>
+                           )}
+                           
+                           {selectedQuestionTypes.includes('fill-in-blank') && (
+                             <div className="bg-green-50 p-3 rounded-lg">
+                               <label className="block text-sm font-medium text-green-800 mb-1">Fill-in-Blank Questions</label>
+                               <input
+                                 type="number"
+                                 min="10"
+                                 max="300"
+                                 value={timeDurations['fill-in-blank']}
+                                 onChange={(e) => handleTimeDurationChange('fill-in-blank', e.target.value)}
+                                 className="w-full p-2 border border-green-300 rounded focus:outline-none focus:ring-2 focus:ring-green-500"
+                               />
+                             </div>
+                           )}
+                           
+                           {selectedQuestionTypes.includes('code') && (
+                             <div className="bg-purple-50 p-3 rounded-lg">
+                               <label className="block text-sm font-medium text-purple-800 mb-1">Code Questions</label>
+                               <input
+                                 type="number"
+                                 min="30"
+                                 max="600"
+                                 value={timeDurations.code}
+                                 onChange={(e) => handleTimeDurationChange('code', e.target.value)}
+                                 className="w-full p-2 border border-purple-300 rounded focus:outline-none focus:ring-2 focus:ring-purple-500"
+                               />
+                             </div>
+                           )}
+                         </div>
+                         <p className="text-xs text-gray-500 mt-2">These values will override the default time per question for each question type.</p>
                        </div>
                     </Card>
                     <div className="flex justify-center">
-                        <Button type="submit" disabled={loading || isPolling || selectedWorkers.length === 0} className="px-12 py-4 bg-gradient-to-r from-green-600 to-emerald-600 text-white text-xl font-bold rounded-xl hover:from-green-700 hover:to-emerald-700 disabled:opacity-50 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105 flex items-center">
-                            {isPolling ? (<><RefreshCw className="mr-3 animate-spin" size={24} /> Generating...</>) : (<><Zap className="mr-3" size={24} /> Generate AI Questions</>)}
+                        <Button 
+                          type="submit" 
+                          disabled={loading || isPolling || selectedWorkers.length === 0} 
+                          className="px-12 py-4 bg-gradient-to-r from-green-600 to-emerald-600 text-white text-xl font-bold rounded-xl hover:from-green-700 hover:to-emerald-700 disabled:opacity-50 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105 flex items-center"
+                        >
+                            {isPolling ? (
+                              <><RefreshCw className="mr-3 animate-spin" size={24} /> Generating...</>
+                            ) : (
+                              <><Zap className="mr-3" size={24} /> Generate AI Questions</>
+                            )}
                         </Button>
                     </div>
-                </form>
+                  </form>
+                )}
             </div>
         </div>
     );

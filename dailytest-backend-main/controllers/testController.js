@@ -36,11 +36,82 @@ const submitTest = async (req, res) => {
       questionsInTest.map(q => [q._id.toString(), q])
     );
 
-    const recordedAnswers = submittedAnswers.map(({ questionId, selectedOption }) => {
+    // Calculate section-wise scores
+    let mcqScore = 0;
+    let fillInBlankScore = 0;
+    let codingScore = 0;
+    let totalMCQ = 0;
+    let totalFillInBlank = 0;
+    let totalCoding = 0;
+    
+    const recordedAnswers = submittedAnswers.map(({ questionId, selectedOption, fillInBlankAnswer, codeAnswer, isCorrect, testCaseResults, qualityScore }) => {
       const q = questionMap.get(String(questionId));
-      const isCorrect = !!q && (Number(selectedOption) === q.correctAnswer);
-      return { questionId, selectedOption, isCorrect };
+      
+      // Ensure all values are properly formatted
+      const formattedQuestionId = questionId ? String(questionId) : null;
+      const formattedSelectedOption = selectedOption !== undefined && selectedOption !== null ? String(selectedOption) : null;
+      const formattedFillInBlankAnswer = fillInBlankAnswer !== undefined && fillInBlankAnswer !== null ? String(fillInBlankAnswer) : null;
+      const formattedCodeAnswer = codeAnswer !== undefined && codeAnswer !== null ? String(codeAnswer) : null;
+      
+      // Use the provided isCorrect value if available, otherwise calculate it
+      let calculatedIsCorrect = false;
+      
+      if (isCorrect !== undefined && isCorrect !== null) {
+        // Use the provided isCorrect value (converted to boolean)
+        calculatedIsCorrect = !!isCorrect;
+      } else if (q) {
+        // Calculate isCorrect if not provided
+        // Handle code questions
+        if (q.questionType === 'code') {
+          // For code questions, we'll store the answer but not evaluate correctness automatically
+          // In a real implementation, this would be evaluated by a code execution service
+          calculatedIsCorrect = false; // Placeholder - code questions need manual evaluation
+        }
+        // Handle fill-in-blank questions
+        else if (q.questionType === 'fill-in-blank') {
+          // For fill-in-blank, compare the provided answer with the correct answer (case-insensitive)
+          calculatedIsCorrect = formattedFillInBlankAnswer && 
+                      q.correctAnswer && 
+                      formattedFillInBlankAnswer.trim().toLowerCase() === q.correctAnswer.trim().toLowerCase();
+        } 
+        // Handle MCQ questions
+        else {
+          calculatedIsCorrect = !!q && (Number(formattedSelectedOption) === q.correctAnswer);
+        }
+      }
+      
+      // Ensure isCorrect is always a boolean
+      calculatedIsCorrect = !!calculatedIsCorrect;
+      
+      // Update section scores
+      if (q) {
+        if (q.questionType === 'mcq') {
+          totalMCQ++;
+          if (calculatedIsCorrect) mcqScore++;
+        } else if (q.questionType === 'fill-in-blank') {
+          totalFillInBlank++;
+          if (calculatedIsCorrect) fillInBlankScore++;
+        } else if (q.questionType === 'code') {
+          totalCoding++;
+          if (calculatedIsCorrect) codingScore++;
+        }
+      }
+      
+      return { 
+        questionId: formattedQuestionId,
+        selectedOption: formattedSelectedOption,
+        fillInBlankAnswer: formattedFillInBlankAnswer,
+        codeAnswer: formattedCodeAnswer,
+        isCorrect: calculatedIsCorrect,
+        questionType: q ? q.questionType : null,
+        testCaseResults: testCaseResults || [],
+        qualityScore: qualityScore || 0
+      };
     });
+    
+    // Calculate overall score
+    const score = recordedAnswers.filter(a => a.isCorrect).length;
+    const totalQuestions = questionIds.length;
 
     const score = recordedAnswers.filter(a => a.isCorrect).length;
     const totalQuestions = questionIds.length;
@@ -53,7 +124,7 @@ const submitTest = async (req, res) => {
     // The `testEndTime` field is handled by Mongoose timestamps, so we don't need to set it manually.
     await testAttempt.save();
 
-    // --- FIX: Update worker’s cumulative Score atomically ---
+    // --- FIX: Update worker's cumulative Score atomically ---
     // This is a more efficient and safer way to update the score.
     await Score.findOneAndUpdate(
       { worker: testAttempt.worker },
@@ -61,10 +132,42 @@ const submitTest = async (req, res) => {
       { upsert: true, new: true } // Creates a new score doc if one doesn't exist
     );
 
+    // Calculate section-wise scores for response
+    const sectionScores = {
+      mcq: {
+        score: mcqScore,
+        total: totalMCQ
+      },
+      fillInBlank: {
+        score: fillInBlankScore,
+        total: totalFillInBlank
+      },
+      coding: {
+        score: codingScore,
+        total: totalCoding,
+        // Calculate test case pass rate for coding questions
+        testCasePassRate: totalCoding > 0 ? 
+          recordedAnswers
+            .filter(a => a.questionType === 'code' && a.testCaseResults.length > 0)
+            .map(a => a.testCaseResults.filter(t => t.passed).length / a.testCaseResults.length)
+            .reduce((acc, rate) => acc + rate, 0) / 
+          recordedAnswers.filter(a => a.questionType === 'code' && a.testCaseResults.length > 0).length || 0 : 0
+      }
+    };
+    
+    // Calculate overall percentage
+    const percentage = totalQuestions > 0 ? Math.round((score / totalQuestions) * 100) : 0;
+    
+    // Determine pass/fail status (70% threshold)
+    const status = percentage >= 70 ? 'Pass' : 'Fail';
+    
     return res.status(200).json({
       message: 'Test submitted successfully!',
       score,
       totalQuestions,
+      sectionScores,
+      percentage,
+      status,
       testAttemptId
     });
   } catch (err) {
