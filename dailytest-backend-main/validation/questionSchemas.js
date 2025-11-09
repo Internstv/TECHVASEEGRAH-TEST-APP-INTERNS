@@ -8,6 +8,7 @@ const generateQuestionsSchema = Joi.object({
     totalTestDuration: Joi.number().integer().min(60).max(7200).required(),
     difficulty: Joi.string().valid('Easy', 'Medium', 'Hard').required(),
     topicMode: Joi.string().valid('common', 'individual').required(),
+    questionType: Joi.string().valid('mcq', 'fill-in-blank', 'code').default('mcq'), // Add questionType field
     topic: Joi.string().when('topicMode', {
         is: 'common',
         then: Joi.required(),

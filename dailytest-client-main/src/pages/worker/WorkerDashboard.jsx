@@ -107,38 +107,38 @@ function WorkerDashboard() {
     }
 
     return (
-        <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-green-50 to-emerald-100 p-4">
-            <div className="w-full max-w-2xl space-y-8">
+        <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-green-50 to-emerald-100 p-3">
+            <div className="w-full max-w-xl space-y-6">
                 {/* Test Status Card */}
-                <div className="bg-white p-8 rounded-lg shadow-md text-center">
-                    <h1 className="text-3xl font-bold text-gray-800 mb-2">Welcome, {user.name}!</h1>
-                    <p className="text-gray-600 mb-6">ID: {user.workerId}</p>
+                <div className="bg-white p-6 rounded-lg shadow-sm text-center">
+                    <h1 className="text-2xl font-bold text-gray-800 mb-1.5">Welcome, {user.name}!</h1>
+                    <p className="text-gray-600 mb-5 text-sm">ID: {user.workerId}</p>
                     
                     {testAlreadyTaken ? (
-    <div className="bg-blue-50 text-blue-800 border border-blue-200 p-4 rounded-lg shadow-sm" role="alert">
-        <p className="font-bold">Test Completed!</p>
-        <p>You have already taken the test for today. Check back tomorrow!</p>
-    </div>
-) : waitingForQuestions ? (
-    <div className="bg-yellow-50 text-yellow-800 border border-yellow-200 p-4 rounded-lg shadow-sm" role="alert">
-        <p className="font-bold">Please Wait</p>
-        <p>Your test has not been generated yet. The admin needs to assign questions for you. Please check back later.</p>
-    </div>
-) : noTestsAvailable ? (
-    <div className="bg-orange-50 text-orange-800 border border-orange-200 p-4 rounded-lg shadow-sm" role="alert">
-        <p className="font-bold">No Test Available</p>
-        <p>A test has not been generated for you yet. Please log your topic below and contact your administrator.</p>
-    </div>
-) : (
-    <Button onClick={handleTakeTest} className="w-full bg-green-600 text-white py-3 rounded-md hover:bg-green-700 text-lg">
-        Start Your Daily Test
-    </Button>
-)}
+                        <div className="bg-green-50 text-green-800 border border-green-200 p-3 rounded-lg shadow-sm text-sm" role="alert">
+                            <p className="font-bold">Test Completed!</p>
+                            <p>You have already taken the test for today. Check back tomorrow!</p>
+                        </div>
+                    ) : waitingForQuestions ? (
+                        <div className="bg-yellow-50 text-yellow-800 border border-yellow-200 p-3 rounded-lg shadow-sm text-sm" role="alert">
+                            <p className="font-bold">Please Wait</p>
+                            <p>Your test has not been generated yet. The admin needs to assign questions for you. Please check back later.</p>
+                        </div>
+                    ) : noTestsAvailable ? (
+                        <div className="bg-orange-50 text-orange-800 border border-orange-200 p-3 rounded-lg shadow-sm text-sm" role="alert">
+                            <p className="font-bold">No Test Available</p>
+                            <p>A test has not been generated for you yet. Please log your topic below and contact your administrator.</p>
+                        </div>
+                    ) : (
+                        <Button onClick={handleTakeTest} variant="primary" size="lg" curve="quad" className="w-full text-lg shadow-md hover:shadow-lg transition-all duration-200">
+                            Start Your Daily Test
+                        </Button>
+                    )}
                 </div>
 
                 {/* Daily Topic Submission Card */}
                 {topicSubmittedToday ? (
-                    <div className="bg-green-100 border-l-4 border-green-500 text-green-700 p-4 rounded-md shadow-md text-center">
+                    <div className="bg-green-100 border-l-4 border-green-500 text-green-700 p-3 rounded-md shadow-sm text-center text-sm">
                         <p className="font-bold">You have already logged your topic for today. Great job!</p>
                     </div>
                 ) : (

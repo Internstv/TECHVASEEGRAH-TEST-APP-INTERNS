@@ -31,7 +31,7 @@ function Toast({ type, message, onClose }) {
 function EditDepartmentModal({ open, department, departmentName, onNameChange, onSubmit, onCancel, actionLoading, error }) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-40 backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900 bg-opacity-40 backdrop-blur-sm">
       <div className="bg-white rounded-lg p-6 w-full max-w-md shadow-xl animate-slideup relative">
         <h3 className="text-lg font-semibold mb-4">Edit Department</h3>
         <form onSubmit={onSubmit}>
@@ -49,7 +49,10 @@ function EditDepartmentModal({ open, department, departmentName, onNameChange, o
             <Button
               type="submit"
               disabled={actionLoading}
-              className="w-full bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 disabled:opacity-50"
+              variant="primary"
+              size="lg"
+              curve="curve"
+              className="w-full disabled:opacity-50"
             >
               {actionLoading ? 'Updating...' : 'Update'}
             </Button>
@@ -57,7 +60,10 @@ function EditDepartmentModal({ open, department, departmentName, onNameChange, o
               type="button"
               onClick={onCancel}
               disabled={actionLoading}
-              className="w-full bg-gray-400 text-white py-2 px-4 rounded-md hover:bg-gray-500 disabled:opacity-50"
+              variant="tertiary"
+              size="lg"
+              curve="curve"
+              className="w-full disabled:opacity-50"
             >
               Cancel
             </Button>
@@ -229,7 +235,7 @@ function ManageDepartments() {
   };
 
   return (
-    <div className="p-6 bg-gradient-to-br from-blue-50 to-indigo-100 text-gray-800 min-h-screen">
+    <div className="p-6 bg-gradient-to-br from-green-50 to-emerald-100 text-gray-800 min-h-screen">
       {/* Toast */}
       <Toast type={toast.type} message={toast.message} onClose={() => setToast({ type: '', message: '' })} />
 
@@ -252,7 +258,10 @@ function ManageDepartments() {
           <Button
             type="submit"
             disabled={actionLoading}
-            className="w-full bg-green-600 text-white py-2 px-4 rounded-md hover:bg-green-700 disabled:opacity-50 transition duration-150"
+            variant="primary"
+            size="lg"
+            curve="curve"
+            className="w-full disabled:opacity-50 transition duration-150"
           >
             {actionLoading ? <Spinner /> : 'Add Department'}
           </Button>
@@ -262,7 +271,7 @@ function ManageDepartments() {
       {/* List Existing Departments as Cards */}
       <h3 className="text-xl font-medium mb-4">Existing Departments</h3>
       {loading ? (
-        <div className="flex items-center space-x-2 text-blue-600 py-6">
+        <div className="flex items-center space-x-2 text-green-600 py-6">
           <Spinner />
           <span>Loading departments...</span>
         </div>
@@ -282,17 +291,20 @@ function ManageDepartments() {
                 <h4 className="text-lg font-semibold text-gray-900 mb-2">{dept.name}</h4>
                 <div className="mb-1 text-gray-600 text-sm">
                   Workers:{' '}
-                  <button
+                  <Button
+                    type="button"
                     onClick={() => handleViewWorkersClick(dept._id, dept.name)}
+                    variant="tertiary"
+                    size="sm"
                     className={`underline font-medium ${
                       dept.workerCount > 0
-                        ? 'text-blue-600 hover:text-blue-800'
+                        ? 'text-green-600 hover:text-green-800'
                         : 'text-gray-400 cursor-not-allowed'
                     }`}
                     disabled={dept.workerCount === 0 || actionLoading}
                   >
                     {dept.workerCount}
-                  </button>
+                  </Button>
                 </div>
                 <div className="mb-4 text-gray-600 text-sm">
                   Questions: <span className="font-medium">{dept.questionCount}</span>
@@ -301,14 +313,20 @@ function ManageDepartments() {
               <div className="flex space-x-2 mt-4">
                 <Button
                   onClick={() => handleEditClick(dept)}
-                  className="bg-blue-600 hover:bg-blue-700 text-white py-1 px-4 rounded-md transition"
+                  variant="secondary"
+                  size="sm"
+                  curve="curve"
+                  className="bg-green-600 hover:bg-green-700 text-white transition"
                   disabled={actionLoading}
                 >
                   Edit
                 </Button>
                 <Button
                   onClick={() => handleDeleteDepartment(dept._id, dept.name)}
-                  className="bg-red-600 hover:bg-red-700 text-white py-1 px-4 rounded-md transition"
+                  variant="tertiary"
+                  size="sm"
+                  curve="curve"
+                  className="bg-red-600 hover:bg-red-700 text-white transition"
                   disabled={actionLoading}
                 >
                   Delete

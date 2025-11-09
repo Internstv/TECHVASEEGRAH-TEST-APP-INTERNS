@@ -14,7 +14,10 @@ function CustomWarningModal({ isOpen, message, onClose }) {
         <p className="text-gray-600 mb-6">{message}</p>
         <Button
           onClick={onClose}
-          className="w-full bg-green-600 text-white py-2 rounded-md hover:bg-green-700"
+          variant="primary"
+          size="lg"
+          curve="curve"
+          className="w-full"
         >
           OK, I Understand
         </Button>

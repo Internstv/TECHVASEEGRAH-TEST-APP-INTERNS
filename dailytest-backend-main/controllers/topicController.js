@@ -90,7 +90,7 @@ const checkTopicForToday = async (req, res) => {
         if (existingTopic) {
             return res.status(200).json({ submitted: true });
         } else {
-            return res.status(404).json({ submitted: false });
+            return res.status(200).json({ submitted: false }); // Changed from 404 to 200
         }
     } catch (error) {
         console.error("Error checking topic for today:", error);

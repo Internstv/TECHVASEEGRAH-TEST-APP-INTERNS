@@ -1,9 +1,7 @@
-
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import EmployeeSelfRegistrationModal from '../components/worker/EmployeeSelfRegistrationModal';
-// Use your logo path
-
+import Button from '../components/common/Button';
 
 function HomePage() {
   const [showRegistrationModal, setShowRegistrationModal] = useState(false);
@@ -43,42 +41,56 @@ function HomePage() {
             come
             <span className="bg-gradient-to-r from-green-800 to-green-500 bg-clip-text text-transparent">!</span>
           </div>
-          <h1 className="font-black text-5xl sm:text-6xl text-gray-900 leading-tight mb-4">
-            Your{' '}
-            <span className="bg-gradient-to-r from-green-500 to-emerald-500 bg-clip-text text-transparent">
-              Daily
-            </span>
-           <br />
-            Dose of Learning and Growth
+          <h1 className="text-4xl border-green-500/40 p-2 rounded-xl font-black text-5xl sm:text-6xl leading-tight mb-4">
+            Your Daily
+            <br />Dose of Learning and Growth
           </h1>
-          <p className="text-lg text-gray-500 mb-8 max-w-xl">
+          <p className="text-lg text-green-500 mb-8 max-w-xl">
             Test <span className="bg-gradient-to-r from-green-800 to-green-500 bg-clip-text text-transparent">smarter</span>, not <span className="bg-gradient-to-r from-green-800 to-green-500 bg-clip-text text-transparent">harder</span>.
           </p>
           
-          {/* Primary Action Buttons */}
+        {/* Primary Action Buttons */}
           <div className="flex flex-col sm:flex-row gap-4 justify-center mb-8">
-            <button
+            <Button
               onClick={() => setShowRegistrationModal(true)}
-              className="px-8 py-3 bg-gradient-to-r from-green-500 to-emerald-400 text-white text-xl font-semibold rounded-full shadow-lg hover:scale-105 hover:shadow-xl transition-all duration-200"
+              variant="primary"
+              size="xl"
+              curve="quad"
+              className="text-xl shadow-lg hover:shadow-xl transition-all duration-200"
             >
               Register Here
-            </button>
+            </Button>
             <Link to="/worker/login">
-              <button className="px-8 py-3 bg-white border-2 border-green-500 text-green-600 text-xl font-semibold rounded-full shadow-lg hover:bg-green-50 hover:scale-105 transition-all duration-200">
-                Already Registered? Login
-              </button>
+              <Button 
+                variant="primary"
+                size="xl"
+                curve="quad"
+                className="text-xl shadow-lg hover:shadow-xl transition-all duration-200"
+              >
+              Already register?  Worker Login
+              </Button>
             </Link>
           </div>
           <div className="flex flex-wrap justify-center gap-4 mt-7">
           <Link to="/admin/login" className="inline-block">
-            <button className="px-7 py-2 text-base font-medium rounded-full bg-gray-100 text-green-700 border border-green-100 hover:bg-green-50 transition">
+            <Button 
+              variant="tertiary"
+              size="md"
+              curve="curve"
+              className="text-base font-medium bg-gray-100 text-green-700 border border-green-100 hover:bg-green-50 transition"
+            >
               Admin access
-            </button>
+            </Button>
           </Link>
           <Link to="/scoreboard" className="inline-block">
-            <button className="px-7 py-2 text-base font-medium rounded-full bg-gray-100 text-emerald-700 border border-emerald-100 hover:bg-emerald-50 transition">
+            <Button 
+              variant="tertiary"
+              size="md"
+              curve="curve"
+              className="text-base font-medium bg-gray-100 text-emerald-700 border border-emerald-100 hover:bg-emerald-50 transition"
+            >
               View rankings
-            </button>
+            </Button>
           </Link>
         </div>
         </div>

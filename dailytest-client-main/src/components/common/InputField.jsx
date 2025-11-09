@@ -2,6 +2,7 @@
 import React, { useState } from "react";
 import styled from "styled-components";
 import { FaEye, FaEyeSlash } from "react-icons/fa";
+import Button from "./Button";
 
 const FancyWaveInput = ({
   value,
@@ -10,24 +11,43 @@ const FancyWaveInput = ({
   name,
   type = "text",
   autoComplete,
-  isPassword, // <-- ADD this line to destructure the prop
-  ...props
+  isPassword,
+  className,
+  style,
+  id,
+  placeholder,
+  disabled,
+  readOnly,
+  maxLength,
+  minLength,
+  pattern,
+  required,
+  ...otherProps
 }) => {
+  // Filter out any non-DOM props to prevent them from being spread to input
   const [showPassword, setShowPassword] = useState(false);
   const inputType = type === "password" || isPassword ? (showPassword ? "text" : "password") : type; // <-- MODIFIED this line to support the isPassword prop
   const isActive = value && value.length > 0;
 
   return (
-    <StyledWrapper>
+    <StyledWrapper $isPassword={isPassword}>
       <div className="form-control">
         <input
           type={inputType}
-          required
           value={value}
           name={name}
           onChange={onChange}
           autoComplete={autoComplete}
-          {...props}
+          className={className}
+          style={style}
+          id={id}
+          placeholder={placeholder}
+          disabled={disabled}
+          readOnly={readOnly}
+          maxLength={maxLength}
+          minLength={minLength}
+          pattern={pattern}
+          required={required}
         />
         <label>
           {[...label].map((char, i) => (
@@ -46,21 +66,25 @@ const FancyWaveInput = ({
         </label>
         {/* Password Eye Toggle */}
         {isPassword && ( // <-- MODIFIED this line to use the isPassword prop for rendering the toggle button
-          <button
+          <Button
             type="button"
+            variant="tertiary"
+            size="sm"
             className="eye-toggle"
             tabIndex={-1}
             onClick={() => setShowPassword((prev) => !prev)}
           >
             {showPassword ? <FaEyeSlash /> : <FaEye />}
-          </button>
+          </Button>
         )}
       </div>
     </StyledWrapper>
   );
 };
 
-const StyledWrapper = styled.div`
+const StyledWrapper = styled.div.withConfig({
+  shouldForwardProp: (prop) => !['isPassword'].includes(prop),
+})`
   .form-control {
     position: relative;
     margin: 28px 0 38px;
@@ -76,7 +100,7 @@ const StyledWrapper = styled.div`
     width: 100%;
     padding: 15px 0 5px 0;
     font-size: 1.13rem;
-    color: #222d3b;
+    color: #334155; /* Changed from #222d3b (dark black) to slate-700 (a dark gray) */
     letter-spacing: 0.03em;
     font-family: inherit;
   }

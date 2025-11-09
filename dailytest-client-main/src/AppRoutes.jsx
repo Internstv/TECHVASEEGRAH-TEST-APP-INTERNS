@@ -11,6 +11,9 @@ import AdminDashboard from './pages/admin/AdminDashboard';
 import ManageWorkers from './pages/admin/ManageWorkers';
 import GenerateQuestions from './pages/admin/GenerateQuestions';
 import QuestionHistory from './pages/admin/QuestionHistory';
+import EmployeeScoreboardList from './pages/admin/EmployeeScoreboardList';
+import IndividualScoreboard from './pages/admin/IndividualScoreboard';
+import TestResultsPage from './pages/admin/TestResultsPage';
 import WorkerDashboard from './pages/worker/WorkerDashboard';
 import WorkerTestPage from './pages/worker/WorkerTestPage';
 import ScoreboardPage from './pages/ScoreboardPage';
@@ -20,8 +23,6 @@ import AuthLayout from './layouts/AuthLayout';
 import HomePage from './pages/HomePage';
 import WorkerLayout from './layouts/WorkerLayout';
 import Loader from './components/common/Loader';
-import EmployeeScoreboardList from './pages/admin/EmployeeScoreboardList';
-import IndividualScoreboard from './pages/admin/IndividualScoreboard';
 
 const AnimatedRoute = ({ children }) => {
     const pageVariants = {
@@ -61,7 +62,7 @@ function AppRoutes() {
     }, [isLoading, user, navigate]);
 
     if (isLoading) {
-        return <Loader />;
+        return <Loader fullScreen />;
     }
 
     return (
@@ -78,6 +79,7 @@ function AppRoutes() {
                     <Route path="question-history" element={<AnimatedRoute><QuestionHistory /></AnimatedRoute>} />
                     <Route path="employee-scoreboard" element={<AnimatedRoute><EmployeeScoreboardList /></AnimatedRoute>} />
                     <Route path="employee-scoreboard/:workerId" element={<AnimatedRoute><IndividualScoreboard /></AnimatedRoute>} />
+                    <Route path="test-results" element={<AnimatedRoute><TestResultsPage /></AnimatedRoute>} />
                 </Route>
 
                 <Route path="/worker/*" element={user && user.role === 'worker' ? <WorkerLayout /> : <Navigate to="/worker/login" replace />}>

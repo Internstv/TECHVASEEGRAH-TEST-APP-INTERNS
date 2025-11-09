@@ -2,9 +2,9 @@
 import React from 'react';
 import styled from 'styled-components';
 
-const Loader = () => {
+const Loader = ({ fullScreen = false }) => {
   return (
-    <StyledWrapper>
+    <StyledWrapper data-fullscreen={fullScreen.toString()}>
       <div className="hourglassBackground">
         <div className="hourglassContainer">
           <div className="hourglassCurves" />
@@ -21,18 +21,35 @@ const Loader = () => {
 }
 
 const StyledWrapper = styled.div`
-  /* --- ADDED/MODIFIED FOR FULL SCREEN OVERLAY --- */
-  position: fixed; /* Fixes it to the viewport */
-  top: 0;
-  left: 0;
-  width: 100vw; /* Takes full viewport width */
-  height: 100vh; /* Takes full viewport height */
-  display: flex; /* Use flexbox for centering */
-  justify-content: center; /* Center horizontally */
-  align-items: center; /* Center vertically */
-  background-color: rgba(255, 255, 255, 0.9); /* Semi-transparent white background */
-  z-index: 9999; /* Ensure it's on top of almost everything */
-  /* --- END ADDED/MODIFIED --- */
+  /* --- CONDITIONAL FULL SCREEN OVERLAY --- */
+  &[data-fullscreen="true"] {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background-color: rgba(255, 255, 255, 0.9);
+    z-index: 9999;
+  }
+  
+  &[data-fullscreen="false"] {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+  }
+  
+  /* Default styles when data-fullscreen is not set */
+  &:not([data-fullscreen]) {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+  }
+  /* --- END CONDITIONAL --- */
 
   .hourglassBackground {
     position: relative;
